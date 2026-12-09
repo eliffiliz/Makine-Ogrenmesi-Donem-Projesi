@@ -24,8 +24,8 @@ R, F = Path(a.results), Path(a.figs)
 F.mkdir(exist_ok=True, parents=True)
 DATASETS = ["golub", "armstrong", "mile"]
 LABEL = {"lr_l1": "L1-LR", "svm": "SVM", "rf": "RF", "knn": "KNN", "xgb": "XGBoost", "dt": "DT", "dummy": "Majority",
-         "mlp": "MLP", "tabpfn": "TabPFN v2"}
-MAIN = ["lr_l1", "svm", "rf", "knn", "xgb", "mlp", "tabpfn"]
+         "mlp": "MLP", "tabpfn": "TabPFN v2", "lr_l2": "L2-LR"}
+MAIN = ["lr_l1", "lr_l2", "svm", "rf", "knn", "xgb", "mlp", "tabpfn"]
 plt.rcParams.update({"font.size": 8, "axes.titlesize": 9, "figure.dpi": 120})
 
 
@@ -35,7 +35,7 @@ def read(name):
 
 
 def read_nb(ds, suffix=""):
-    parts = [read(f"{ds}_nested{suffix}.csv"), read(f"{ds}_nested_bonus{suffix}.csv")]
+    parts = [read(f"{ds}_nested{suffix}.csv")] + [read(f"{ds}_nested_{t}{suffix}.csv") for t in ("bonus", "extra")]
     parts = [p for p in parts if p is not None]
     return pd.concat(parts, ignore_index=True) if parts else None
 

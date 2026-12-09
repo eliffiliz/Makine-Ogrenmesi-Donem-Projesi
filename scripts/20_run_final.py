@@ -115,8 +115,8 @@ def main():
         elif exp == "ablation":
             rows = []
             for v in a.variants:
-                if meta["prep"] == "mile" and v in ("floor20", "no_dudoit"):
-                    continue                       # MILE'da kırpma/Dudoit zaten uygulanmıyor
+                if meta["prep"] == "mile" and v in models.AFFY_ONLY:
+                    continue                       # MILE'da kırpma/Dudoit/eksik değer adımları uygulanmaz
                 print(f"  varyant: {v}")
                 rows += protocols.nested_cv(X, y, meta["prep"], a.models, a.seeds, n_splits=n_splits,
                                             n_jobs=a.n_jobs, mile_top_var=a.mile_top_var, variant=v)

@@ -5,35 +5,60 @@ Kural: veriden ÖĞRENİLEN her şey (Dudoit filtresi, varyans süzgeci, ölçek
 sınırları, log ofseti) veriden öğrenilmediği için sızıntı yaratmaz.
 Her adım, orijinal sütunlara dönüşü için `keep_` (tutulan sütun indeksleri) tutar.
 """
+import warnings
+
 import numpy as np
 from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.feature_selection import SelectKBest
 
 
 class AffyPrep(BaseEstimator, TransformerMixin):
-    """Ham Affymetrix değerleri (Golub, Armstrong): [lo, hi] kırp -> Dudoit filtresi -> log2.
+    """Ham Affymetrix değerleri (Golub, Armstrong): eşikleme -> Dudoit filtresi -> log2.
 
-    Dudoit ve ark. (2002) filtresi: max/min > ratio ve max-min > diff (kırpılmış değerlerde).
-    Filtre eşikleri sabit, ama hangi genlerin geçtiği eğitim katından öğrenilir.
-    """
+    Varsayılan (Golub ve ark. 1999 / Dudoit ve ark. 2002 yöntemi): değerler [lo, hi] aralığına kırpılır, sonra
+    max/min > ratio ve max-min > diff koşulunu sağlamayan genler elenir.
+    `low_mode` (eksik/düşük değer stratejisi; lo altındaki değerler 'ölçülememiş' sayılır):
+      clip          : lo'ya kırp (varsayılan, literatürdeki yöntem)
+      impute_mean   : lo altındakiler eksik kabul edilir, EĞİTİM katındaki gen ortalamasıyla doldurulur
+      impute_median : aynı, medyanla
+      impute_max    : aynı, gen maksimumuyla
+      drop_missing  : lo altı oranı > miss_frac olan genler atılır, kalanlar lo'ya kırpılır
+    Doldurma değerleri ve atılan genler yalnızca eğitim katından öğrenilir (sızıntı yok)."""
 
-    def __init__(self, lo=100.0, hi=16000.0, dudoit=True, ratio=5.0, diff=500.0):
+    def __init__(self, lo=100.0, hi=16000.0, dudoit=True, ratio=5.0, diff=500.0, low_mode="clip", miss_frac=0.5):
         self.lo, self.hi, self.dudoit, self.ratio, self.diff = lo, hi, dudoit, ratio, diff
+        self.low_mode, self.miss_frac = low_mode, miss_frac
+
+    def _thresh(self, X, fit):
+        X = np.asarray(X, dtype=np.float64)
+        Xc = np.minimum(X, self.hi)
+        if self.low_mode in ("clip", "drop_missing"):
+            return np.maximum(Xc, self.lo)
+        M = np.where(Xc < self.lo, np.nan, Xc)
+        if fit:
+            fn = {"impute_mean": np.nanmean, "impute_median": np.nanmedian, "impute_max": np.nanmax}[self.low_mode]
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                fill = fn(M, axis=0)
+            self.fill_ = np.where(np.isnan(fill), self.lo, fill)   # hiç gözlenmeyen gen: eşik değeri
+        return np.where(np.isnan(M), self.fill_, M)
 
     def fit(self, X, y=None):
-        X = np.clip(np.asarray(X, dtype=np.float64), self.lo, self.hi)
+        Xr = np.asarray(X, dtype=np.float64)
+        Xc = self._thresh(Xr, fit=True)
+        base = np.ones(Xr.shape[1], bool)
+        if self.low_mode == "drop_missing":
+            base = (np.minimum(Xr, self.hi) < self.lo).mean(axis=0) <= self.miss_frac
         if self.dudoit:
-            mx, mn = X.max(axis=0), X.min(axis=0)
-            self.keep_ = np.flatnonzero((mx / mn > self.ratio) & (mx - mn > self.diff))
-            if self.keep_.size == 0:
-                raise ValueError("Dudoit filtresi tüm genleri eledi")
-        else:
-            self.keep_ = np.arange(X.shape[1])
+            mx, mn = Xc.max(axis=0), Xc.min(axis=0)
+            base &= (mx / mn > self.ratio) & (mx - mn > self.diff)
+        self.keep_ = np.flatnonzero(base)
+        if self.keep_.size == 0:
+            raise ValueError("Filtreler tüm genleri eledi")
         return self
 
     def transform(self, X):
-        X = np.clip(np.asarray(X, dtype=np.float64), self.lo, self.hi)
-        return np.log2(X[:, self.keep_])
+        return np.log2(self._thresh(X, fit=False)[:, self.keep_])
 
 
 class MilePrep(BaseEstimator, TransformerMixin):
@@ -99,3 +124,14 @@ class KBest(SelectKBest):
             finally:
                 self.k = k
         return super().fit(X, y)
+
+
+def feature_indices_before_clf(pipe, n_features):
+    """Son sınıflandırıcıya giren özniteliklerin ORİJİNAL sütun indeksleri (katsayı/önem vektörüyle aynı sırada)."""
+    idx = np.arange(n_features)
+    for _, step in pipe.steps[:-1]:
+        if hasattr(step, "keep_"):
+            idx = idx[step.keep_]
+        elif hasattr(step, "get_support"):
+            idx = idx[step.get_support()]
+    return idx

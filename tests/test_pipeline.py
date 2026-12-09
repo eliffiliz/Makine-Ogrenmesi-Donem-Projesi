@@ -88,3 +88,52 @@ def test_mlp_in_nested_cv_saves_loss_curves():
     X, y = make_affy_like(seed=9)
     rows = protocols.nested_cv(X, y, "affy", ["mlp"], [42], n_splits=3, extras=True)
     assert all(len(r["_loss"][0]) > 0 for r in rows)
+
+
+def test_missing_value_strategies_fit_on_train_only():
+    from src.preprocess import AffyPrep
+    X, _ = make_affy_like(n=40, p=200, seed=10)
+    rng = np.random.default_rng(0)
+    X[rng.random(X.shape) < 0.4] = 20.0                       # %40 "ölçülememiş" (taban altı) değer
+    tr, te = X[:30], X[30:]
+    for mode in ("clip", "impute_mean", "impute_median", "impute_max", "drop_missing"):
+        prep = AffyPrep(low_mode=mode).fit(tr)
+        keep = prep.keep_.copy()
+        Z = prep.transform(te)
+        assert np.array_equal(prep.keep_, keep) and np.isfinite(Z).all() and Z.shape[1] == keep.size, mode
+    # doldurma değerleri yalnızca eğitimden gelir: test değiştirilince fill_ değişmez
+    prep = AffyPrep(low_mode="impute_mean").fit(tr)
+    f0 = prep.fill_.copy()
+    prep.transform(te * 2.0)
+    assert np.array_equal(prep.fill_, f0)
+    assert AffyPrep(low_mode="drop_missing").fit(tr).keep_.size <= AffyPrep(low_mode="clip").fit(tr).keep_.size
+
+
+def test_lr_l2_runs():
+    X, y = make_affy_like(seed=11)
+    rows = protocols.nested_cv(X, y, "affy", ["lr_l2"], [42], n_splits=3)
+    assert len(rows) == 3
+
+
+def test_probe_info_maps_symbols(monkeypatch):
+    from src import annotation
+    tab = pd.DataFrame({"ID": ["M27891_at", "X1_at", "X2_at"], "Gene Symbol": ["CST3", "---", "A /// B"],
+                        "Gene Title": ["cystatin C", "", "t"]})
+    monkeypatch.setattr(annotation, "platform_table", lambda gpl: tab)
+    info = annotation.probe_info("golub")
+    assert info["symbol"]["M27891_at"] == "CST3" and info["title"]["M27891_at"] == "cystatin C"
+    assert info["symbol"]["X1_at"] == "" and info["symbol"]["X2_at"] == "A"
+
+
+def test_platform_table_reads_soft_and_plain_tsv(tmp_path, monkeypatch):
+    import gzip
+    from src import annotation, config
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path)
+    (tmp_path / "annotation").mkdir()
+    soft = "!Platform_title = x\n!platform_table_begin\nID\tGene Symbol\na_at\tAAA\nb_at\tBBB\n!platform_table_end\n"
+    plain = "ID\tGene Symbol\na_at\tAAA\nb_at\tBBB\n"
+    for name, txt in (("GPLSOFT", soft), ("GPLPLAIN", plain)):
+        with gzip.open(tmp_path / "annotation" / f"{name}_family.soft.gz", "wt", encoding="utf-8") as f:
+            f.write(txt)
+        tab = annotation.platform_table(name)
+        assert list(tab["ID"]) == ["a_at", "b_at"] and list(tab["Gene Symbol"]) == ["AAA", "BBB"]

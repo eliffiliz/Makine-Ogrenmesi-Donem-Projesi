@@ -53,6 +53,9 @@ if a.bonus:
     for ds in a.datasets:
         run([PY, "scripts/20_run_final.py", "--dataset", ds, "--models", "mlp", "tabpfn", "--experiments", "nested",
              "--tag", "bonus", *flags])
+for ds in a.datasets:   # sade L2 lojistik regresyon (hocanın LR karşılaştırma önerisi): aynı katlar, ayrı dosya
+    run([PY, "scripts/20_run_final.py", "--dataset", ds, "--models", "lr_l2", "--experiments", "nested",
+         "--tag", "extra", *flags])
 run([PY, "scripts/21_summarize_final.py"])
 run([PY, "scripts/22_final_figures.py"])
 if not a.synthetic:

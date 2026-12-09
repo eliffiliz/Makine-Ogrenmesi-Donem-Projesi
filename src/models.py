@@ -18,14 +18,16 @@ from . import config
 from .preprocess import AffyPrep, KBest, MilePrep, SampleMedianCenter
 
 CORE = ["lr_l1", "svm", "rf"]          # zorunlu üç yöntem
-EXTRA = ["knn", "xgb"]                 # zaman kalırsa
+EXTRA = ["knn", "xgb", "lr_l2"]        # zaman kalırsa (lr_l2: sade L2 lojistik regresyon referansı)
 BASELINES = ["dt", "dummy"]            # referans çizgileri
 BONUS = ["mlp", "tabpfn"]              # B1 (derin öğrenme), B2 (TabPFN v2)
 ALL_MODELS = CORE + EXTRA + BASELINES + BONUS
 
 K_GRID = [10, 50, 200]
 # Ablasyon varyantları (yalnızca ön işleme / seçim adımını değiştirir; hepsi eğitim katında öğrenilir)
-VARIANTS = ["default", "floor20", "no_dudoit", "no_scale", "median_center", "pca10", "no_select"]
+VARIANTS = ["default", "floor20", "no_dudoit", "impute_mean", "impute_median", "impute_max", "drop_missing",
+            "no_scale", "median_center", "pca10", "no_select"]
+AFFY_ONLY = ["floor20", "no_dudoit", "impute_mean", "impute_median", "impute_max", "drop_missing"]  # MILE'da uygulanmaz
 QUICK = False   # duman testi: küçük ızgara, az ağaç (scripts/20_run_final.py --quick)
 
 
@@ -64,6 +66,8 @@ def build(name, prep_kind="affy", seed=config.SEED, fixed_k=None, mile_top_var=5
         prep = AffyPrep(lo=20.0)
     elif prep_kind == "affy" and variant == "no_dudoit":
         prep = AffyPrep(dudoit=False)
+    elif prep_kind == "affy" and variant in ("impute_mean", "impute_median", "impute_max", "drop_missing"):
+        prep = AffyPrep(low_mode=variant)
     k_grid = [fixed_k] if fixed_k else ([50] if QUICK else K_GRID)
     sel = ("select", KBest(f_classif))
     if name == "lr_l1":
@@ -71,6 +75,9 @@ def build(name, prep_kind="affy", seed=config.SEED, fixed_k=None, mile_top_var=5
         # L1 gömülü seçim yapar; hesap için yalnızca fixed_k varsa ya da büyük veri için üst sınır koyar
         k_grid = [fixed_k] if fixed_k else [2000]
         sel = ("select", KBest(f_classif))
+    elif name == "lr_l2":
+        clf = LogisticRegression(solver="lbfgs", class_weight="balanced", max_iter=5000, random_state=seed)
+        grid = {"clf__C": [1e-4, 1e-3, 1e-2, 1e-1, 1]}
     elif name == "svm":
         clf = SVC(class_weight="balanced", random_state=seed)
         grid = [{"clf__kernel": ["linear"], "clf__C": [0.01, 0.1, 1, 10]},

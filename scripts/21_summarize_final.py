@@ -28,7 +28,7 @@ def read(name):
 
 def read_nb(ds, suffix=""):
     """Ana ve bonus (--tag bonus) iç içe CV sonuçlarını birleştirir (aynı tohum/katlar)."""
-    parts = [read(f"{ds}_nested{suffix}.csv"), read(f"{ds}_nested_bonus{suffix}.csv")]
+    parts = [read(f"{ds}_nested{suffix}.csv")] + [read(f"{ds}_nested_{t}{suffix}.csv") for t in ("bonus", "extra")]
     parts = [p for p in parts if p is not None]
     return pd.concat(parts, ignore_index=True) if parts else None
 

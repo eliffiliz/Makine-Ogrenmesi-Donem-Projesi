@@ -1,0 +1,20 @@
+model,parameter,range,scale,selected(mode),selected_freq
+lr_l1,clf__C,"[0.01, 0.03, 0.1, 0.3, 1, 3]",log,0.3,0.56
+lr_l1,select__k,[2000],linear,2000,1.0
+svm,clf__kernel,"['linear', 'rbf']",linear,linear,0.76
+svm,clf__C,"[0.01, 0.1, 1, 10, 100]",log,0.01,0.64
+svm,select__k,"[10, 50, 200]",linear,200,0.4
+svm,clf__gamma,"['0.001', 'scale']",linear,0.001,0.5
+rf,clf__max_features,"['0.3', 'sqrt']",linear,sqrt,0.88
+rf,select__k,"[10, 50, 200]",linear,10,0.48
+knn,clf__n_neighbors,"[1, 3, 5, 7]",linear,1,0.68
+knn,clf__metric,"['cosine', 'euclidean']",linear,euclidean,0.72
+knn,select__k,"[10, 50, 200]",linear,200,0.4
+xgb,clf__max_depth,"[2, 3]",linear,2,1.0
+xgb,clf__learning_rate,"[0.05, 0.1]",log,0.05,0.88
+xgb,select__k,"[10, 50, 200]",linear,10,0.52
+lr_l2,clf__C,"[0.0001, 0.001, 0.01, 0.1, 1]",log,0.0001,0.84
+lr_l2,select__k,"[10, 50, 200]",linear,50,0.6
+dt,clf__max_depth,"[2, 3, 5]",linear,2,1.0
+dt,select__k,"[10, 50, 200]",linear,10,0.6
+dummy,select__k,"[10, 50, 200]",linear,10,1.0
