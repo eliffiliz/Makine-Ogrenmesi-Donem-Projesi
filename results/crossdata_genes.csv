@@ -1,0 +1,7 @@
+train,test,n_common_genes,n_train,n_test
+golub,armstrong,4724,72,72
+golub,mile,5073,72,1292
+armstrong,golub,4724,72,72
+armstrong,mile,8547,72,1292
+mile,golub,5073,1292,72
+mile,armstrong,8547,1292,72

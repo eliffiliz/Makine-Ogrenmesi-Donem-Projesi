@@ -7,6 +7,7 @@ golub,lr_l2,1.49,0.016
 golub,mlp,31.285,0.283
 golub,rf,59.953,1.814
 golub,svm,4.142,0.022
+golub,tabpfn,112.847,0.215
 golub,xgb,4.968,0.071
 armstrong,dt,1.217,0.027
 armstrong,dummy,0.396,0.022
@@ -16,6 +17,7 @@ armstrong,lr_l2,2.907,0.035
 armstrong,mlp,31.457,0.414
 armstrong,rf,28.083,0.855
 armstrong,svm,3.837,0.022
+armstrong,tabpfn,95.541,0.131
 armstrong,xgb,3.11,0.046
 mile,lr_l1,61.302,2.21
 mile,lr_l2,151.18,2.291
